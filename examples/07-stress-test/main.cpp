@@ -63,7 +63,7 @@ int main() {
   renderPass.Init(device, ctx.GetSwapchain().GetFormat());
 
   VulkanFramebuffers framebuffers;
-  framebuffers.Init(device, renderPass.GetHandle(),
+  framebuffers.Init(device, physDev, renderPass.GetHandle(),
                     ctx.GetSwapchain().GetImageViews(), extent);
 
   // ── Descriptors + UBOs (solo ViewProj ahora) ──
@@ -131,7 +131,7 @@ int main() {
     framebuffers.Shutdown(device);
     ctx.OnResize((uint32_t)window.GetWidth(), (uint32_t)window.GetHeight());
     extent = ctx.GetSwapchain().GetExtent();
-    framebuffers.Init(device, renderPass.GetHandle(),
+    framebuffers.Init(device, physDev, renderPass.GetHandle(),
                       ctx.GetSwapchain().GetImageViews(), extent);
     window.ResetResizedFlag();
     command.ResetResize();
@@ -201,9 +201,11 @@ int main() {
     rpB.renderPass = renderPass.GetHandle();
     rpB.framebuffer = framebuffers[imgIdx];
     rpB.renderArea = {{0, 0}, extent};
-    VkClearValue clr = {{{0.01f, 0.01f, 0.03f, 1.0f}}};
-    rpB.clearValueCount = 1;
-    rpB.pClearValues = &clr;
+    std::array<VkClearValue, 2> clr{};
+    clr[0].color = {{0.01f, 0.01f, 0.03f, 1.0f}};
+    clr[1].depthStencil = {1.0f, 0};
+    rpB.clearValueCount = static_cast<uint32_t>(clr.size());
+    rpB.pClearValues = clr.data();
 
     vkCmdBeginRenderPass(cmd, &rpB, VK_SUBPASS_CONTENTS_INLINE);
 

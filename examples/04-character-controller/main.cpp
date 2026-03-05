@@ -8,6 +8,7 @@
 #include <zoldrix/core/core.h>
 #include <zoldrix/renderer/renderer.h>
 
+#include <array>
 #include <iomanip>
 #include <iostream>
 
@@ -33,7 +34,9 @@ bool InitRenderer(RendererState &state, Window &window) {
   }
 
   // Framebuffers
-  if (!state.framebuffers.Init(device, state.renderPass.GetHandle(),
+  if (!state.framebuffers.Init(device,
+                               state.ctx.GetDevice().GetPhysicalDevice(),
+                               state.renderPass.GetHandle(),
                                state.ctx.GetSwapchain().GetImageViews(),
                                state.ctx.GetSwapchain().GetExtent())) {
     std::cerr << "Error al crear framebuffers\n";
@@ -73,7 +76,8 @@ void RecreateSwapchain(RendererState &state, Window &window) {
   state.ctx.OnResize(static_cast<uint32_t>(window.GetWidth()),
                      static_cast<uint32_t>(window.GetHeight()));
 
-  state.framebuffers.Init(device, state.renderPass.GetHandle(),
+  state.framebuffers.Init(device, state.ctx.GetDevice().GetPhysicalDevice(),
+                          state.renderPass.GetHandle(),
                           state.ctx.GetSwapchain().GetImageViews(),
                           state.ctx.GetSwapchain().GetExtent());
 
@@ -100,9 +104,11 @@ void RenderFrame(RendererState &state) {
   rpBegin.renderArea.offset = {0, 0};
   rpBegin.renderArea.extent = extent;
 
-  VkClearValue clearColor = {{{0.05f, 0.05f, 0.1f, 1.0f}}}; // Azul oscuro
-  rpBegin.clearValueCount = 1;
-  rpBegin.pClearValues = &clearColor;
+  std::array<VkClearValue, 2> clearValues{};
+  clearValues[0].color = {{0.05f, 0.05f, 0.1f, 1.0f}};
+  clearValues[1].depthStencil = {1.0f, 0};
+  rpBegin.clearValueCount = static_cast<uint32_t>(clearValues.size());
+  rpBegin.pClearValues = clearValues.data();
 
   vkCmdBeginRenderPass(cmd, &rpBegin, VK_SUBPASS_CONTENTS_INLINE);
 
