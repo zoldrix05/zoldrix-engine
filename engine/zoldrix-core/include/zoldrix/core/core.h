@@ -3,12 +3,11 @@
 /**
  * Zoldrix Core — Header Principal
  *
- * Ventana, game loop, ECS, scene management.
+ * Incluye todos los módulos del core.
+ *
+ * Uso:
+ *   #include <zoldrix/core/core.h>
  */
 
-namespace Zoldrix::Core {
-// TODO: Window class
-// TODO: Application class con game loop
-// TODO: ECS básico
-
-} // namespace Zoldrix::Core
+#include "time_step.h"
+#include "window.h"

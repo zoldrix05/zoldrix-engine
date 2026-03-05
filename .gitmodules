@@ -1,3 +1,9 @@
 [submodule "zoldrix-physics/thirdparty/JoltPhysics"]
 	path = engine/zoldrix-physics/thirdparty/JoltPhysics
 	url = https://github.com/jrouwe/JoltPhysics.git
+[submodule "engine/zoldrix-math/thirdparty/glm"]
+	path = engine/zoldrix-math/thirdparty/glm
+	url = https://github.com/g-truc/glm.git
+[submodule "engine/zoldrix-core/thirdparty/glfw"]
+	path = engine/zoldrix-core/thirdparty/glfw
+	url = https://github.com/glfw/glfw.git

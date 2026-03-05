@@ -1,12 +1,13 @@
 cmake_minimum_required(VERSION 3.16)
 
-# ── Ejemplo 01: Hello World ──
+# ── Ejemplo 01: Hello World (Math test) ──
 add_executable(01-hello-world 01-hello-world/main.cpp)
-target_link_libraries(01-hello-world PRIVATE zoldrix-physics)
+target_link_libraries(01-hello-world PRIVATE zoldrix-math)
 
 # ── Descomentar conforme se creen ──
-# add_executable(02-collision-test 02-collision-test/main.cpp)
-# target_link_libraries(02-collision-test PRIVATE zoldrix-physics)
+# ── Ejemplo 02: Window Test ──
+add_executable(02-window-test 02-collision-test/main.cpp)
+target_link_libraries(02-window-test PRIVATE zoldrix-core)
 
 # add_executable(03-constraints 03-constraints/main.cpp)
 # target_link_libraries(03-constraints PRIVATE zoldrix-physics)
