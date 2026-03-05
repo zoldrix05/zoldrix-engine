@@ -9,8 +9,9 @@ target_link_libraries(01-hello-world PRIVATE zoldrix-math)
 add_executable(02-window-test 02-collision-test/main.cpp)
 target_link_libraries(02-window-test PRIVATE zoldrix-core)
 
-# add_executable(03-constraints 03-constraints/main.cpp)
-# target_link_libraries(03-constraints PRIVATE zoldrix-physics)
+# ── Ejemplo 03: Vulkan Init Test ──
+add_executable(03-vulkan-init 03-constraints/main.cpp)
+target_link_libraries(03-vulkan-init PRIVATE zoldrix-renderer zoldrix-core zoldrix-math)
 
 # add_executable(04-character-controller 04-character-controller/main.cpp)
 # target_link_libraries(04-character-controller PRIVATE zoldrix-physics)

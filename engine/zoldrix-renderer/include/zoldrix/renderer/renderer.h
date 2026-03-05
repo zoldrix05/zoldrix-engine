@@ -3,13 +3,13 @@
 /**
  * Zoldrix Renderer — Header Principal
  *
- * Abstracción de renderizado sobre OpenGL.
+ * Incluye todos los módulos del renderer.
+ *
+ * Uso:
+ *   #include <zoldrix/renderer/renderer.h>
  */
 
-namespace Zoldrix::Renderer {
-// TODO: Shader class
-// TODO: Mesh class
-// TODO: Material class
-// TODO: DebugRenderer (hitboxes, rayos, parry frames)
-
-} // namespace Zoldrix::Renderer
+#include "vk_context.h"
+#include "vk_device.h"
+#include "vk_instance.h"
+#include "vk_swapchain.h"
