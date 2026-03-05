@@ -74,8 +74,15 @@ bool VulkanSwapchain::Init(VulkanDevice &device, VkSurfaceKHR surface,
 
   CreateImageViews(device.GetLogicalDevice());
 
+  const char *modeStr = "FIFO (V-Sync)";
+  if (presentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+    modeStr = "Mailbox (Triple Buffer)";
+  else if (presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR)
+    modeStr = "Immediate (No V-Sync)";
+
   std::cout << "[VulkanSwapchain] Creada: " << m_Extent.width << "x"
-            << m_Extent.height << " (" << imageCount << " imagenes)\n";
+            << m_Extent.height << " (" << imageCount << " imagenes, " << modeStr
+            << ")\n";
 
   return true;
 }
@@ -113,12 +120,9 @@ VkSurfaceFormatKHR VulkanSwapchain::ChooseFormat(
 
 VkPresentModeKHR VulkanSwapchain::ChoosePresentMode(
     const std::vector<VkPresentModeKHR> &available) {
-  // Preferir Mailbox (triple buffering sin tearing)
-  for (const auto &mode : available) {
-    if (mode == VK_PRESENT_MODE_MAILBOX_KHR)
-      return mode;
-  }
-  // FIFO siempre está disponible (V-Sync)
+  // FIFO = V-Sync sincronizado al monitor (60/144 Hz)
+  // Más fluido que Mailbox en GPUs integradas
+  // Mailbox descarta frames irregularmente, causando micro-stuttering
   return VK_PRESENT_MODE_FIFO_KHR;
 }
 
