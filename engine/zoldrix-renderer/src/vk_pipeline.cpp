@@ -1,5 +1,6 @@
 #include <array>
 #include <iostream>
+#include <zoldrix/renderer/vertex.h>
 #include <zoldrix/renderer/vk_pipeline.h>
 #include <zoldrix/renderer/vk_shader.h>
 
@@ -33,12 +34,24 @@ bool VulkanPipeline::Init(VkDevice device, const PipelineConfig &config) {
   std::array<VkPipelineShaderStageCreateInfo, 2> shaderStages = {vertStage,
                                                                  fragStage};
 
-  // ── Vertex input (vacío — vértices hardcoded en el shader) ──
+  // ── Vertex input ──
+  auto bindingDesc = Vertex::GetBindingDescription();
+  auto attrDescs = Vertex::GetAttributeDescriptions();
+
   VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
   vertexInputInfo.sType =
       VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-  vertexInputInfo.vertexBindingDescriptionCount = 0;
-  vertexInputInfo.vertexAttributeDescriptionCount = 0;
+
+  if (config.useVertexInput) {
+    vertexInputInfo.vertexBindingDescriptionCount = 1;
+    vertexInputInfo.pVertexBindingDescriptions = &bindingDesc;
+    vertexInputInfo.vertexAttributeDescriptionCount =
+        static_cast<uint32_t>(attrDescs.size());
+    vertexInputInfo.pVertexAttributeDescriptions = attrDescs.data();
+  } else {
+    vertexInputInfo.vertexBindingDescriptionCount = 0;
+    vertexInputInfo.vertexAttributeDescriptionCount = 0;
+  }
 
   // ── Input assembly ──
   VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
@@ -97,6 +110,11 @@ bool VulkanPipeline::Init(VkDevice device, const PipelineConfig &config) {
   // ── Pipeline layout ──
   VkPipelineLayoutCreateInfo layoutInfo{};
   layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+
+  if (config.descriptorLayout != VK_NULL_HANDLE) {
+    layoutInfo.setLayoutCount = 1;
+    layoutInfo.pSetLayouts = &config.descriptorLayout;
+  }
 
   VkResult result =
       vkCreatePipelineLayout(device, &layoutInfo, nullptr, &m_Layout);

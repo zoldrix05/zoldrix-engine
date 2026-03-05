@@ -25,3 +25,15 @@ add_custom_command(TARGET 04-vulkan-triangle POST_BUILD
         ${CMAKE_SOURCE_DIR}/shared/shaders/triangle.frag.spv
         $<TARGET_FILE_DIR:04-vulkan-triangle>/shaders/
 )
+
+# ── Ejemplo 05: 3D Cube ──
+add_executable(05-cube 05-cube/main.cpp)
+target_link_libraries(05-cube PRIVATE zoldrix-renderer zoldrix-core zoldrix-math)
+
+add_custom_command(TARGET 05-cube POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:05-cube>/shaders
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.frag.spv
+        $<TARGET_FILE_DIR:05-cube>/shaders/
+)

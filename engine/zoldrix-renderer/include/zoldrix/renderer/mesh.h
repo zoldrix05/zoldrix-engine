@@ -1,0 +1,43 @@
+#pragma once
+
+/**
+ * Zoldrix Renderer — Mesh
+ *
+ * Almacena vértices e índices en buffers GPU.
+ * Incluye generadores de primitivas (cubo, plano).
+ */
+
+#include "vertex.h"
+#include "vk_buffer.h"
+#include <vector>
+
+namespace Zoldrix::Renderer {
+class Mesh {
+public:
+  Mesh() = default;
+  ~Mesh() = default;
+
+  bool Init(VkDevice device, VkPhysicalDevice physicalDevice,
+            VkCommandPool commandPool, VkQueue graphicsQueue,
+            const std::vector<Vertex> &vertices,
+            const std::vector<uint32_t> &indices);
+  void Shutdown(VkDevice device);
+
+  void Bind(VkCommandBuffer cmd) const;
+  void Draw(VkCommandBuffer cmd) const;
+
+  uint32_t GetIndexCount() const { return m_IndexCount; }
+
+  // ── Primitivas ──
+  static Mesh CreateCube(VkDevice device, VkPhysicalDevice physicalDevice,
+                         VkCommandPool commandPool, VkQueue graphicsQueue);
+  static Mesh CreatePlane(VkDevice device, VkPhysicalDevice physicalDevice,
+                          VkCommandPool commandPool, VkQueue graphicsQueue);
+
+private:
+  VulkanBuffer m_VertexBuffer;
+  VulkanBuffer m_IndexBuffer;
+  uint32_t m_IndexCount = 0;
+};
+
+} // namespace Zoldrix::Renderer
