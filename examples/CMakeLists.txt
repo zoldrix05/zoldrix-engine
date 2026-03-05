@@ -37,3 +37,17 @@ add_custom_command(TARGET 05-cube POST_BUILD
         ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.frag.spv
         $<TARGET_FILE_DIR:05-cube>/shaders/
 )
+
+# ── Ejemplo 06: Debug Renderer ──
+add_executable(06-debug-renderer 06-debug-renderer/main.cpp)
+target_link_libraries(06-debug-renderer PRIVATE zoldrix-renderer zoldrix-core zoldrix-math)
+
+add_custom_command(TARGET 06-debug-renderer POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:06-debug-renderer>/shaders
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.frag.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/debug.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/debug.frag.spv
+        $<TARGET_FILE_DIR:06-debug-renderer>/shaders/
+)
