@@ -65,3 +65,22 @@ add_custom_command(TARGET 07-stress-test POST_BUILD
         ${CMAKE_SOURCE_DIR}/shared/shaders/debug.frag.spv
         $<TARGET_FILE_DIR:07-stress-test>/shaders/
 )
+
+# ── Ejemplo 08: Model Loader ──
+add_executable(08-model-loader 08-model-loader/main.cpp)
+target_link_libraries(08-model-loader PRIVATE zoldrix-assets zoldrix-renderer zoldrix-core zoldrix-math)
+
+add_custom_command(TARGET 08-model-loader POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:08-model-loader>/shaders
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:08-model-loader>/models
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.frag.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/debug.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/debug.frag.spv
+        $<TARGET_FILE_DIR:08-model-loader>/shaders/
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/shared/models/diamond.obj
+        ${CMAKE_SOURCE_DIR}/shared/models/torus.obj
+        $<TARGET_FILE_DIR:08-model-loader>/models/
+)
