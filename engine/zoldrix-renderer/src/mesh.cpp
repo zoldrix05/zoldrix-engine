@@ -1,4 +1,6 @@
+#include <cmath>
 #include <iostream>
+#include <zoldrix/math/math.h>
 #include <zoldrix/renderer/mesh.h>
 
 namespace Zoldrix::Renderer {
@@ -139,6 +141,60 @@ Mesh Mesh::CreatePlane(VkDevice device, VkPhysicalDevice physicalDevice,
   };
 
   std::vector<uint32_t> indices = {0, 1, 2, 2, 3, 0};
+
+  Mesh mesh;
+  mesh.Init(device, physicalDevice, commandPool, graphicsQueue, vertices,
+            indices);
+  return mesh;
+}
+
+Mesh Mesh::CreateSphere(VkDevice device, VkPhysicalDevice physicalDevice,
+                        VkCommandPool commandPool, VkQueue graphicsQueue,
+                        int segments, int rings) {
+  using namespace Math;
+
+  std::vector<Vertex> vertices;
+  std::vector<uint32_t> indices;
+
+  // Generar vértices de la esfera UV
+  for (int r = 0; r <= rings; r++) {
+    float phi = PI * static_cast<float>(r) / static_cast<float>(rings);
+    float sinPh = std::sin(phi);
+    float cosPh = std::cos(phi);
+
+    for (int s = 0; s <= segments; s++) {
+      float theta =
+          TWO_PI * static_cast<float>(s) / static_cast<float>(segments);
+      float sinTh = std::sin(theta);
+      float cosTh = std::cos(theta);
+
+      Vec3 normal(sinPh * cosTh, cosPh, sinPh * sinTh);
+      Vec3 pos = normal * 0.5f; // Radio 0.5 (escala 1.0 = diámetro 1)
+
+      // Color basado en normal para variedad visual
+      Vec3 color = glm::abs(normal) * 0.6f + Vec3(0.3f);
+
+      Vec2 uv(static_cast<float>(s) / segments, static_cast<float>(r) / rings);
+
+      vertices.push_back({pos, color, normal, uv});
+    }
+  }
+
+  // Generar índices
+  for (int r = 0; r < rings; r++) {
+    for (int s = 0; s < segments; s++) {
+      uint32_t a = r * (segments + 1) + s;
+      uint32_t b = a + segments + 1;
+
+      indices.push_back(a);
+      indices.push_back(b);
+      indices.push_back(a + 1);
+
+      indices.push_back(a + 1);
+      indices.push_back(b);
+      indices.push_back(b + 1);
+    }
+  }
 
   Mesh mesh;
   mesh.Init(device, physicalDevice, commandPool, graphicsQueue, vertices,

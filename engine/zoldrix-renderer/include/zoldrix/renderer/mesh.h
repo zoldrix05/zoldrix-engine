@@ -33,6 +33,9 @@ public:
                          VkCommandPool commandPool, VkQueue graphicsQueue);
   static Mesh CreatePlane(VkDevice device, VkPhysicalDevice physicalDevice,
                           VkCommandPool commandPool, VkQueue graphicsQueue);
+  static Mesh CreateSphere(VkDevice device, VkPhysicalDevice physicalDevice,
+                           VkCommandPool commandPool, VkQueue graphicsQueue,
+                           int segments = 16, int rings = 12);
 
 private:
   VulkanBuffer m_VertexBuffer;

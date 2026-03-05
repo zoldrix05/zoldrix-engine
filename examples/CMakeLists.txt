@@ -84,3 +84,17 @@ add_custom_command(TARGET 08-model-loader POST_BUILD
         ${CMAKE_SOURCE_DIR}/shared/models/torus.obj
         $<TARGET_FILE_DIR:08-model-loader>/models/
 )
+
+# ── Ejemplo 09: Falling Cubes (Physics) ──
+add_executable(09-falling-cubes 09-falling-cubes/main.cpp)
+target_link_libraries(09-falling-cubes PRIVATE zoldrix-physics zoldrix-renderer zoldrix-core zoldrix-math)
+
+add_custom_command(TARGET 09-falling-cubes POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:09-falling-cubes>/shaders
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.frag.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/debug.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/debug.frag.spv
+        $<TARGET_FILE_DIR:09-falling-cubes>/shaders/
+)
