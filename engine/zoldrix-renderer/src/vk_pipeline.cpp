@@ -108,12 +108,22 @@ bool VulkanPipeline::Init(VkDevice device, const PipelineConfig &config) {
   dynamicState.pDynamicStates = dynamicStates.data();
 
   // ── Pipeline layout ──
+  VkPushConstantRange pushRange{};
+  pushRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+  pushRange.offset = 0;
+  pushRange.size = config.pushConstantSize;
+
   VkPipelineLayoutCreateInfo layoutInfo{};
   layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
 
   if (config.descriptorLayout != VK_NULL_HANDLE) {
     layoutInfo.setLayoutCount = 1;
     layoutInfo.pSetLayouts = &config.descriptorLayout;
+  }
+
+  if (config.pushConstantSize > 0) {
+    layoutInfo.pushConstantRangeCount = 1;
+    layoutInfo.pPushConstantRanges = &pushRange;
   }
 
   VkResult result =

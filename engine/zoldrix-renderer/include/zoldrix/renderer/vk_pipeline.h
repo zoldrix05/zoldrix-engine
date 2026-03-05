@@ -20,6 +20,7 @@ struct PipelineConfig {
   VkFrontFace frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
   bool useVertexInput = false;
   VkDescriptorSetLayout descriptorLayout = VK_NULL_HANDLE;
+  uint32_t pushConstantSize = 0; // bytes, 0 = sin push constants
 };
 
 class VulkanPipeline {

@@ -1,25 +1,27 @@
 #version 450
 
-// UBO con matrices MVP
-layout(binding = 0) uniform UniformBufferObject {
-    mat4 model;
+// View + Projection en UBO (actualizado 1 vez por frame)
+layout(binding = 0) uniform ViewProj {
     mat4 view;
     mat4 projection;
-} ubo;
+} vp;
 
-// Vertex input desde buffer
+// Model matrix en push constant (actualizado por draw call, cero overhead)
+layout(push_constant) uniform PushConstants {
+    mat4 model;
+} pc;
+
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inColor;
 layout(location = 2) in vec3 inNormal;
 layout(location = 3) in vec2 inTexCoord;
 
-// Output al fragment shader
 layout(location = 0) out vec3 fragColor;
 layout(location = 1) out vec3 fragNormal;
 
 void main()
 {
-    gl_Position = ubo.projection * ubo.view * ubo.model * vec4(inPosition, 1.0);
+    gl_Position = vp.projection * vp.view * pc.model * vec4(inPosition, 1.0);
     fragColor  = inColor;
-    fragNormal = mat3(transpose(inverse(ubo.model))) * inNormal;
+    fragNormal = mat3(transpose(inverse(pc.model))) * inNormal;
 }

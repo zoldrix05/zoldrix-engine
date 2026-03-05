@@ -1,8 +1,8 @@
 /**
- * Example 06 — Debug Renderer
+ * Example 06 — Debug Renderer (Push Constants)
  *
- * Muestra el debug renderer con grid, ejes, cajas, esferas y rayos.
- * Cubo sólido + overlays de debug wireframe.
+ * Cubo sólido + debug overlays wireframe.
+ * Usa push constants para la model matrix.
  */
 
 #include <zoldrix/core/core.h>
@@ -20,10 +20,12 @@ using namespace Zoldrix::Core;
 using namespace Zoldrix::Math;
 using namespace Zoldrix::Renderer;
 
-struct MVPUniform {
-  Mat4 model;
+struct ViewProjUBO {
   Mat4 view;
   Mat4 projection;
+};
+struct PushConstantData {
+  Mat4 model;
 };
 
 int main() {
@@ -52,21 +54,19 @@ int main() {
   framebuffers.Init(device, renderPass.GetHandle(),
                     ctx.GetSwapchain().GetImageViews(), extent);
 
-  // ── Descriptors + UBOs para el cubo ──
   VulkanDescriptors descriptors;
   descriptors.Init(device, MAX_FRAMES_IN_FLIGHT);
 
   std::array<VulkanBuffer, MAX_FRAMES_IN_FLIGHT> uniformBuffers;
   for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-    uniformBuffers[i].Init(device, physDev, sizeof(MVPUniform),
+    uniformBuffers[i].Init(device, physDev, sizeof(ViewProjUBO),
                            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     descriptors.UpdateUniformBuffer(device, i, uniformBuffers[i].GetHandle(),
-                                    sizeof(MVPUniform));
+                                    sizeof(ViewProjUBO));
   }
 
-  // ── Pipeline para el cubo ──
   VulkanPipeline meshPipeline;
   PipelineConfig pc;
   pc.renderPass = renderPass.GetHandle();
@@ -76,13 +76,13 @@ int main() {
   pc.cullMode = VK_CULL_MODE_BACK_BIT;
   pc.useVertexInput = true;
   pc.descriptorLayout = descriptors.GetLayout();
+  pc.pushConstantSize = sizeof(PushConstantData);
   meshPipeline.Init(device, pc);
 
   VulkanCommand command;
   command.Init(device,
                ctx.GetDevice().GetQueueFamilies().graphicsFamily.value());
 
-  // ── Mesh ──
   VkCommandPool tempPool;
   VkCommandPoolCreateInfo cpi{};
   cpi.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -93,7 +93,6 @@ int main() {
                                ctx.GetDevice().GetGraphicsQueue());
   vkDestroyCommandPool(device, tempPool, nullptr);
 
-  // ── Debug Renderer ──
   DebugRenderer debug;
   debug.Init(device, physDev, renderPass.GetHandle());
 
@@ -130,27 +129,20 @@ int main() {
     proj[1][1] *= -1;
     Mat4 viewProj = proj * view;
 
-    MVPUniform ubo;
-    ubo.model = glm::rotate(Mat4(1), t * Radians(30.0f), Vec3(0, 1, 0));
-    ubo.view = view;
-    ubo.projection = proj;
-
     uint32_t frame = command.GetCurrentFrame();
-    uniformBuffers[frame].Upload(device, &ubo, sizeof(MVPUniform));
+    ViewProjUBO vpUbo;
+    vpUbo.view = view;
+    vpUbo.projection = proj;
+    uniformBuffers[frame].Upload(device, &vpUbo, sizeof(ViewProjUBO));
 
-    // ── Agregar debug primitivas ──
     debug.AddGrid(10.0f, 20, Vec3(0.2f, 0.2f, 0.25f));
     debug.AddAxis(ZERO, 2.0f);
-    debug.AddBox(Vec3(0, 0.5f, 0), Vec3(0.5f),
-                 Vec3(1, 1, 0)); // Wireframe amarillo
-    debug.AddSphere(Vec3(2, 1, 0), 0.5f, Vec3(0, 1, 0.5f));   // Esfera cyan
-    debug.AddSphere(Vec3(-2, 1, 0), 0.75f, Vec3(1, 0.3f, 0)); // Esfera naranja
-    debug.AddRay(Vec3(0, 2, 0), Vec3(0, 1, 0), 2.0f,
-                 Vec3(1, 1, 1)); // Rayo blanco
-    debug.AddCapsule(Vec3(0, 0.5f, -2), Vec3(0, 2, -2), 0.3f,
-                     Vec3(1, 0, 1)); // Cápsula magenta
+    debug.AddBox(Vec3(0, 0.5f, 0), Vec3(0.5f), Vec3(1, 1, 0));
+    debug.AddSphere(Vec3(2, 1, 0), 0.5f, Vec3(0, 1, 0.5f));
+    debug.AddSphere(Vec3(-2, 1, 0), 0.75f, Vec3(1, 0.3f, 0));
+    debug.AddRay(Vec3(0, 2, 0), Vec3(0, 1, 0), 2.0f, Vec3(1, 1, 1));
+    debug.AddCapsule(Vec3(0, 0.5f, -2), Vec3(0, 2, -2), 0.3f, Vec3(1, 0, 1));
 
-    // ── Render ──
     uint32_t imgIdx;
     VkCommandBuffer cmd =
         command.BeginFrame(device, ctx.GetSwapchain().GetHandle(), imgIdx);
@@ -162,9 +154,9 @@ int main() {
     rpB.renderPass = renderPass.GetHandle();
     rpB.framebuffer = framebuffers[imgIdx];
     rpB.renderArea = {{0, 0}, extent};
-    VkClearValue clear = {{{0.02f, 0.02f, 0.05f, 1.0f}}};
+    VkClearValue clr = {{{0.02f, 0.02f, 0.05f, 1.0f}}};
     rpB.clearValueCount = 1;
-    rpB.pClearValues = &clear;
+    rpB.pClearValues = &clr;
 
     vkCmdBeginRenderPass(cmd, &rpB, VK_SUBPASS_CONTENTS_INLINE);
 
@@ -173,20 +165,24 @@ int main() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
 
-    // Cubo sólido
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                       meshPipeline.GetHandle());
     VkDescriptorSet ds = descriptors.GetSet(frame);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                             meshPipeline.GetLayout(), 0, 1, &ds, 0, nullptr);
+
+    PushConstantData pcData;
+    pcData.model = glm::rotate(Mat4(1), t * Radians(30.0f), Vec3(0, 1, 0));
+    vkCmdPushConstants(cmd, meshPipeline.GetLayout(),
+                       VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(PushConstantData),
+                       &pcData);
+
     cube.Bind(cmd);
     cube.Draw(cmd);
 
-    // Debug overlay
     debug.Flush(cmd, device, viewProj);
 
     vkCmdEndRenderPass(cmd);
-
     command.EndFrame(device, ctx.GetSwapchain().GetHandle(),
                      ctx.GetDevice().GetGraphicsQueue(),
                      ctx.GetDevice().GetPresentQueue(), imgIdx);
@@ -212,7 +208,6 @@ int main() {
   renderPass.Shutdown(device);
   ctx.Shutdown();
   window.Shutdown();
-
   std::cout << "\nLimpieza completa.\n";
   return 0;
 }
