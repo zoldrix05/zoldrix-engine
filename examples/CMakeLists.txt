@@ -51,3 +51,17 @@ add_custom_command(TARGET 06-debug-renderer POST_BUILD
         ${CMAKE_SOURCE_DIR}/shared/shaders/debug.frag.spv
         $<TARGET_FILE_DIR:06-debug-renderer>/shaders/
 )
+
+# ── Ejemplo 07: Stress Test ──
+add_executable(07-stress-test 07-stress-test/main.cpp)
+target_link_libraries(07-stress-test PRIVATE zoldrix-renderer zoldrix-core zoldrix-math)
+
+add_custom_command(TARGET 07-stress-test POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:07-stress-test>/shaders
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/mesh.frag.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/debug.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/debug.frag.spv
+        $<TARGET_FILE_DIR:07-stress-test>/shaders/
+)
