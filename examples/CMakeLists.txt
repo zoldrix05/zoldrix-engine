@@ -13,5 +13,15 @@ target_link_libraries(02-window-test PRIVATE zoldrix-core)
 add_executable(03-vulkan-init 03-constraints/main.cpp)
 target_link_libraries(03-vulkan-init PRIVATE zoldrix-renderer zoldrix-core zoldrix-math)
 
-# add_executable(04-character-controller 04-character-controller/main.cpp)
-# target_link_libraries(04-character-controller PRIVATE zoldrix-physics)
+# ── Ejemplo 04: Vulkan Triangle ──
+add_executable(04-vulkan-triangle 04-character-controller/main.cpp)
+target_link_libraries(04-vulkan-triangle PRIVATE zoldrix-renderer zoldrix-core zoldrix-math)
+
+# Copiar shaders compilados al directorio del ejecutable
+add_custom_command(TARGET 04-vulkan-triangle POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:04-vulkan-triangle>/shaders
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/shared/shaders/triangle.vert.spv
+        ${CMAKE_SOURCE_DIR}/shared/shaders/triangle.frag.spv
+        $<TARGET_FILE_DIR:04-vulkan-triangle>/shaders/
+)
