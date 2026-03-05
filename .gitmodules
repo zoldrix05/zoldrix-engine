@@ -7,3 +7,9 @@
 [submodule "engine/zoldrix-core/thirdparty/glfw"]
 	path = engine/zoldrix-core/thirdparty/glfw
 	url = https://github.com/glfw/glfw.git
+[submodule "engine/zoldrix-assets/thirdparty/stb"]
+	path = engine/zoldrix-assets/thirdparty/stb
+	url = https://github.com/nothings/stb.git
+[submodule "engine/zoldrix-assets/thirdparty/assimp"]
+	path = engine/zoldrix-assets/thirdparty/assimp
+	url = https://github.com/assimp/assimp.git
