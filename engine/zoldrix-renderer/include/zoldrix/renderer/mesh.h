@@ -26,6 +26,9 @@ public:
   void Bind(VkCommandBuffer cmd) const;
   void Draw(VkCommandBuffer cmd) const;
 
+  void SetNodeTransform(const Math::Mat4 &transform) { m_NodeTransform = transform; }
+  const Math::Mat4 &GetNodeTransform() const { return m_NodeTransform; }
+
   uint32_t GetIndexCount() const { return m_IndexCount; }
 
   // ── Primitivas ──
@@ -41,6 +44,7 @@ private:
   VulkanBuffer m_VertexBuffer;
   VulkanBuffer m_IndexBuffer;
   uint32_t m_IndexCount = 0;
+  Math::Mat4 m_NodeTransform{1.0f};
 };
 
 } // namespace Zoldrix::Renderer

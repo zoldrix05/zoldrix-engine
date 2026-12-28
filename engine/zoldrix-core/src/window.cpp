@@ -50,6 +50,10 @@ bool Window::ShouldClose() const {
 
 void Window::PollEvents() { glfwPollEvents(); }
 
+void Window::WaitEvents() { glfwWaitEvents(); }
+
+void Window::WaitEventsTimeout(double timeout) { glfwWaitEventsTimeout(timeout); }
+
 void Window::FramebufferResizeCallback(GLFWwindow *window, int width,
                                        int height) {
   auto *self = static_cast<Window *>(glfwGetWindowUserPointer(window));

@@ -1,5 +1,7 @@
 # Guía Completa — Todo lo que Hicimos en el Portafolio
 
+> **Alcance:** guía de planificación inicial y aprendizaje. Algunas funciones descritas son propuestas, no implementaciones. El renderizador actual usa Vulkan; consulta el [README principal](../README.md) y el [resumen actualizado](portfolio-overview.md) para conocer el estado real.
+
 > Este documento explica paso a paso, como si no supieras nada de programación ni de motores de juegos, todo lo que se creó en tu portafolio y por qué.
 
 ---

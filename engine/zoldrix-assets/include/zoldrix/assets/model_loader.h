@@ -16,6 +16,7 @@ struct ModelData {
   std::vector<Zoldrix::Renderer::Vertex> vertices;
   std::vector<uint32_t> indices;
   std::string name;
+  Math::Mat4 nodeTransform{1.0f};
 };
 
 class ModelLoader {

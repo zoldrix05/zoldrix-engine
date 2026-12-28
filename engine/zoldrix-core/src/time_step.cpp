@@ -4,18 +4,18 @@
 
 namespace Zoldrix::Core {
 void TimeStep::Update() {
-  float currentTime = static_cast<float>(glfwGetTime());
+  double currentTime = glfwGetTime();
 
   if (m_FirstFrame) {
     m_LastTime = currentTime;
     m_FirstFrame = false;
     m_DeltaTime = 1.0f / 60.0f; // Asumir 60fps en el primer frame
   } else {
-    m_DeltaTime = currentTime - m_LastTime;
+    m_DeltaTime = static_cast<float>(currentTime - m_LastTime);
     m_LastTime = currentTime;
   }
 
-  m_ElapsedTime = currentTime;
+  m_ElapsedTime = static_cast<float>(currentTime);
 }
 
 } // namespace Zoldrix::Core

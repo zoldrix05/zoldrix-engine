@@ -1,5 +1,7 @@
 # Parry System Demo
 
+> **Propuesta del plan inicial, sin implementación.** Conservada como referencia. La dirección actual del juego se describe en el [resumen del portafolio](../../docs/portfolio-overview.md).
+
 Demostración del sistema de parry inspirado en Sekiro / Dark Souls / Elden Ring, construido con **Zoldrix Physics**.
 
 ## Mecánicas

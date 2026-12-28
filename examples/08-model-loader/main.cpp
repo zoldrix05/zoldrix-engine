@@ -141,6 +141,13 @@ int main() {
 
   while (!window.ShouldClose()) {
     window.PollEvents();
+    if (window.ShouldClose())
+      break;
+    if (window.GetWidth() == 0 || window.GetHeight() == 0) {
+      window.WaitEvents();
+      timeStep.Reset();
+      continue;
+    }
     timeStep.Update();
     if (window.WasResized() || command.NeedsResize()) {
       recreate();
@@ -158,6 +165,12 @@ int main() {
     proj[1][1] *= -1;
     Mat4 viewProj = proj * view;
 
+    uint32_t imgIdx;
+    VkCommandBuffer cmd =
+        command.BeginFrame(device, ctx.GetSwapchain().GetHandle(), imgIdx);
+    if (!cmd)
+      continue;
+
     uint32_t frame = command.GetCurrentFrame();
     ViewProjUBO vpUbo;
     vpUbo.view = view;
@@ -174,12 +187,6 @@ int main() {
                  Vec3(0, 1, 1)); // Torus
 
     // ── Render ──
-    uint32_t imgIdx;
-    VkCommandBuffer cmd =
-        command.BeginFrame(device, ctx.GetSwapchain().GetHandle(), imgIdx);
-    if (!cmd)
-      continue;
-
     VkRenderPassBeginInfo rpB{};
     rpB.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     rpB.renderPass = renderPass.GetHandle();
@@ -218,10 +225,12 @@ int main() {
     pcData.model = glm::translate(Mat4(1), Vec3(-2.0f, 1.0f, 0)) *
                    glm::rotate(Mat4(1), t * Radians(60.0f), Vec3(0, 1, 0)) *
                    glm::scale(Mat4(1), Vec3(0.8f));
-    vkCmdPushConstants(cmd, meshPipeline.GetLayout(),
-                       VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(PushConstantData),
-                       &pcData);
+    const Mat4 diamondMeshesTransform = pcData.model;
     for (auto &m : diamondMeshes) {
+      pcData.model = diamondMeshesTransform * m.GetNodeTransform();
+      vkCmdPushConstants(cmd, meshPipeline.GetLayout(),
+                         VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(PushConstantData),
+                         &pcData);
       m.Bind(cmd);
       m.Draw(cmd);
     }
@@ -230,16 +239,18 @@ int main() {
     pcData.model = glm::translate(Mat4(1), Vec3(2.0f, 1.0f, 0)) *
                    glm::rotate(Mat4(1), t * Radians(45.0f), Vec3(0, 1, 0)) *
                    glm::rotate(Mat4(1), t * Radians(30.0f), Vec3(1, 0, 0));
-    vkCmdPushConstants(cmd, meshPipeline.GetLayout(),
-                       VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(PushConstantData),
-                       &pcData);
+    const Mat4 torusMeshesTransform = pcData.model;
     for (auto &m : torusMeshes) {
+      pcData.model = torusMeshesTransform * m.GetNodeTransform();
+      vkCmdPushConstants(cmd, meshPipeline.GetLayout(),
+                         VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(PushConstantData),
+                         &pcData);
       m.Bind(cmd);
       m.Draw(cmd);
     }
 
     // ── Debug overlay ──
-    debug.Flush(cmd, device, viewProj);
+    debug.Flush(cmd, device, viewProj, frame);
 
     vkCmdEndRenderPass(cmd);
     command.EndFrame(device, ctx.GetSwapchain().GetHandle(),

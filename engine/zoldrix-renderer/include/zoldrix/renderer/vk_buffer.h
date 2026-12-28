@@ -25,7 +25,7 @@ public:
   void Shutdown(VkDevice device);
 
   // Subir datos a la memoria (solo para buffers HOST_VISIBLE)
-  void Upload(VkDevice device, const void *data, VkDeviceSize size);
+  bool Upload(VkDevice device, const void *data, VkDeviceSize size);
 
   // Copiar de un staging buffer a este buffer (via command buffer)
   static void CopyBuffer(VkDevice device, VkCommandPool commandPool,

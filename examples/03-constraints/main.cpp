@@ -2,7 +2,7 @@
  * Example 03 — Vulkan Init Test
  *
  * Inicializa Vulkan completo: Instance → Surface → Device → Swapchain.
- * Muestra una ventana con clear color.
+ * Comprueba la inicialización; todavía no dibuja ni presenta frames.
  */
 
 #include <zoldrix/core/core.h>
@@ -49,17 +49,18 @@ int main() {
   int frameCount = 0;
 
   std::cout
-      << "\nVulkan inicializado correctamente. Cierra la ventana para salir.\n";
+      << "\nVulkan inicializado correctamente (sin renderizado). Cierra la ventana para salir.\n";
 
   while (!window.ShouldClose()) {
-    window.PollEvents();
+    // Initialization test only: avoid a busy loop with no submitted frames.
+    window.WaitEventsTimeout(1.0 / 60.0);
     time.Update();
 
     frameCount++;
     fpsTimer += time.DeltaTime();
 
     if (fpsTimer >= 1.0f) {
-      std::cout << "\r  FPS: " << frameCount << std::flush;
+      std::cout << "\r  Iteraciones/s: " << frameCount << std::flush;
       frameCount = 0;
       fpsTimer = 0.0f;
     }

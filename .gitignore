@@ -6,6 +6,7 @@ out/
 # IDE
 .vscode/
 .idea/
+.run/
 .cache/
 *.swp
 *.swo

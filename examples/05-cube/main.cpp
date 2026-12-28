@@ -113,6 +113,13 @@ int main() {
 
   while (!window.ShouldClose()) {
     window.PollEvents();
+    if (window.ShouldClose())
+      break;
+    if (window.GetWidth() == 0 || window.GetHeight() == 0) {
+      window.WaitEvents();
+      timeStep.Reset();
+      continue;
+    }
     timeStep.Update();
     if (window.WasResized() || command.NeedsResize()) {
       recreate();
@@ -128,14 +135,15 @@ int main() {
     vpUbo.projection = glm::perspective(Radians(45.0f), aspect, 0.1f, 100.0f);
     vpUbo.projection[1][1] *= -1;
 
-    uint32_t frame = command.GetCurrentFrame();
-    uniformBuffers[frame].Upload(device, &vpUbo, sizeof(ViewProjUBO));
-
     uint32_t imgIdx;
     VkCommandBuffer cmd =
         command.BeginFrame(device, ctx.GetSwapchain().GetHandle(), imgIdx);
     if (!cmd)
       continue;
+
+    uint32_t frame = command.GetCurrentFrame();
+    uniformBuffers[frame].Upload(device, &vpUbo, sizeof(ViewProjUBO));
+
 
     VkRenderPassBeginInfo rpB{};
     rpB.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;

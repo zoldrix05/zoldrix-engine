@@ -11,6 +11,7 @@ namespace Zoldrix::Core {
 class TimeStep {
 public:
   void Update();
+  void Reset() { m_FirstFrame = true; m_DeltaTime = 0.0f; }
 
   float DeltaTime() const { return m_DeltaTime; }
   float ElapsedTime() const { return m_ElapsedTime; }
@@ -19,7 +20,7 @@ public:
 private:
   float m_DeltaTime = 0.0f;
   float m_ElapsedTime = 0.0f;
-  float m_LastTime = 0.0f;
+  double m_LastTime = 0.0;
   bool m_FirstFrame = true;
 };
 

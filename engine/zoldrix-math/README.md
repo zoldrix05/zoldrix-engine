@@ -1,21 +1,19 @@
-# ⚡ Zoldrix Math
+# Zoldrix Math
 
-Librería de matemáticas para el motor. Wrapper y extensiones sobre [GLM](https://github.com/g-truc/glm).
+Tipos y utilidades matemáticas sobre [GLM](https://github.com/g-truc/glm).
 
-## Incluye
+## Implementado
 
-- Vectores (vec2, vec3, vec4)
-- Matrices (mat3, mat4)
-- Quaternions
-- Interpolación (lerp, slerp)
-- Utilidades de combate: cálculos de ángulos, rangos de hitbox
+- Alias para vectores, matrices y cuaterniones de GLM.
+- Transformaciones de posición, rotación y escala.
+- Interpolación lineal y esférica.
+- Conversión entre grados y radianes, límites, distancias y ángulos.
+- Normalización segura y constantes de dirección.
+
+El ejemplo `01-hello-world` imprime operaciones y transformaciones. Todavía no hay pruebas automáticas que comprueben estos resultados. Las utilidades específicas de hitboxes o combate no están implementadas.
 
 ## Uso
 
 ```cpp
 #include <zoldrix/math/math.h>
 ```
-
-## Estado
-
-🔴 En desarrollo inicial

@@ -1,27 +1,21 @@
-# ⚡ Zoldrix Core
+# Zoldrix Core
 
-Núcleo del motor: ventana, game loop, ECS y gestión de escenas.
+Servicios básicos de escritorio para el motor.
 
-## Incluye
+## Implementado
 
-- Creación y manejo de ventanas (vía GLFW)
-- Game loop con timestep fijo para física
-- Entity Component System (ECS) básico
-- Scene management
-- Manejo del tiempo (delta time, fixed timestep)
+- Creación, cierre y consulta del estado de una ventana GLFW.
+- Procesamiento de eventos y notificación de cambios de tamaño.
+- Medición de tiempo entre frames, tiempo transcurrido y FPS mediante `TimeStep`.
+
+Cada ejemplo implementa su propio bucle de aplicación. `TimeStep::Reset` permite descartar el tiempo transcurrido durante una pausa. La simulación fija con acumulador se implementa en `PhysicsWorld`. Un bucle compartido, el ECS, la gestión de escenas y la capa de plataforma Android están pendientes.
 
 ## Dependencias
 
-- `zoldrix-math`
-- `zoldrix-input`
-- [GLFW](https://github.com/glfw/glfw)
+- `zoldrix-math`, `zoldrix-input` y GLFW, según la configuración CMake.
 
 ## Uso
 
 ```cpp
 #include <zoldrix/core/core.h>
 ```
-
-## Estado
-
-🔴 En desarrollo inicial

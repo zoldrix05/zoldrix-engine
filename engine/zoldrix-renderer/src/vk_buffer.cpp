@@ -6,6 +6,8 @@ namespace Zoldrix::Renderer {
 bool VulkanBuffer::Init(VkDevice device, VkPhysicalDevice physicalDevice,
                         VkDeviceSize size, VkBufferUsageFlags usage,
                         VkMemoryPropertyFlags memProperties) {
+  if (size == 0 || m_Buffer != VK_NULL_HANDLE || m_Memory != VK_NULL_HANDLE)
+    return false;
   m_Size = size;
 
   // ── Crear buffer ──
@@ -31,13 +33,21 @@ bool VulkanBuffer::Init(VkDevice device, VkPhysicalDevice physicalDevice,
   allocInfo.memoryTypeIndex =
       FindMemoryType(physicalDevice, memReqs.memoryTypeBits, memProperties);
 
+  if (allocInfo.memoryTypeIndex == UINT32_MAX) {
+    Shutdown(device);
+    return false;
+  }
   result = vkAllocateMemory(device, &allocInfo, nullptr, &m_Memory);
   if (result != VK_SUCCESS) {
     std::cerr << "[VulkanBuffer] Error al allocar memoria\n";
+    Shutdown(device);
     return false;
   }
 
-  vkBindBufferMemory(device, m_Buffer, m_Memory, 0);
+  if (vkBindBufferMemory(device, m_Buffer, m_Memory, 0) != VK_SUCCESS) {
+    Shutdown(device);
+    return false;
+  }
   return true;
 }
 
@@ -52,12 +62,16 @@ void VulkanBuffer::Shutdown(VkDevice device) {
   }
 }
 
-void VulkanBuffer::Upload(VkDevice device, const void *data,
+bool VulkanBuffer::Upload(VkDevice device, const void *data,
                           VkDeviceSize size) {
-  void *mapped;
-  vkMapMemory(device, m_Memory, 0, size, 0, &mapped);
+  if (!data || size == 0 || size > m_Size || m_Memory == VK_NULL_HANDLE)
+    return false;
+  void *mapped = nullptr;
+  if (vkMapMemory(device, m_Memory, 0, size, 0, &mapped) != VK_SUCCESS)
+    return false;
   std::memcpy(mapped, data, static_cast<size_t>(size));
   vkUnmapMemory(device, m_Memory);
+  return true;
 }
 
 void VulkanBuffer::CopyBuffer(VkDevice device, VkCommandPool commandPool,
@@ -109,7 +123,7 @@ uint32_t VulkanBuffer::FindMemoryType(VkPhysicalDevice physicalDevice,
   }
 
   std::cerr << "[VulkanBuffer] No se encontró tipo de memoria compatible\n";
-  return 0;
+  return UINT32_MAX;
 }
 
 } // namespace Zoldrix::Renderer

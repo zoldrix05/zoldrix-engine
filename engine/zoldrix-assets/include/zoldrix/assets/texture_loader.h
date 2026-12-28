@@ -23,9 +23,11 @@ struct Texture {
 
 class TextureLoader {
 public:
+  // Output must be empty. Enable anisotropy only if enabled on the logical device.
   static bool Load(VkDevice device, VkPhysicalDevice physicalDevice,
                    VkCommandPool commandPool, VkQueue graphicsQueue,
-                   const std::string &filepath, Texture &outTexture);
+                   const std::string &filepath, Texture &outTexture,
+                   bool anisotropyEnabled = false);
 
   static void Destroy(VkDevice device, Texture &texture);
 
@@ -35,15 +37,6 @@ private:
                           VkImageTiling tiling, VkImageUsageFlags usage,
                           VkMemoryPropertyFlags properties, VkImage &image,
                           VkDeviceMemory &memory);
-
-  static void TransitionImageLayout(VkDevice device, VkCommandPool pool,
-                                    VkQueue queue, VkImage image,
-                                    VkImageLayout oldLayout,
-                                    VkImageLayout newLayout);
-
-  static void CopyBufferToImage(VkDevice device, VkCommandPool pool,
-                                VkQueue queue, VkBuffer buffer, VkImage image,
-                                uint32_t width, uint32_t height);
 
   static uint32_t FindMemoryType(VkPhysicalDevice physDevice,
                                  uint32_t typeFilter,

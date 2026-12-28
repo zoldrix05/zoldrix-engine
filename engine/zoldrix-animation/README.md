@@ -1,25 +1,21 @@
-# ⚡ Zoldrix Animation
+# Zoldrix Animation
 
-Skeletal animation, blending, y state machines para combate.
+Estructura preparada para un futuro módulo de animación. Actualmente contiene un encabezado con tareas pendientes y un target CMake de interfaz; no implementa reproducción de animaciones.
 
-## Incluye
+## Planificado
 
-- Carga de esqueletos y animaciones
-- Skeletal animation playback
-- Animation blending y transitions
-- State machine de combate (idle → attack → parry → stagger)
-- Inverse Kinematics (futuro)
+- Esqueletos y clips de animación.
+- Reproducción y mezclado de animaciones.
+- Transiciones entre estados según las necesidades del juego.
+
+La máquina de estados de combate es una idea del plan inicial, todavía sin implementar.
 
 ## Dependencias
 
-- `zoldrix-math`
+- `zoldrix-math`.
 
-## Uso
+## Encabezado reservado
 
 ```cpp
 #include <zoldrix/animation/animation.h>
 ```
-
-## Estado
-
-🔴 En desarrollo inicial

@@ -1,12 +1,13 @@
 /**
  * Example 02 — Window Test
  *
- * Abre una ventana Vulkan-compatible y muestra FPS.
+ * Abre una ventana compatible con Vulkan; no dibuja frames.
  */
 
 #include <iomanip>
 #include <iostream>
 #include <zoldrix/core/core.h>
+#include <GLFW/glfw3.h>
 
 int main() {
   using namespace Zoldrix::Core;
@@ -35,15 +36,18 @@ int main() {
       << "Ventana abierta. Presiona ESC o cierra la ventana para salir.\n";
 
   while (!window.ShouldClose()) {
-    window.PollEvents();
+    // No renderer runs here: wait for events instead of spinning the CPU.
+    window.WaitEventsTimeout(1.0 / 60.0);
+    if (glfwGetKey(window.GetHandle(), GLFW_KEY_ESCAPE) == GLFW_PRESS)
+      glfwSetWindowShouldClose(window.GetHandle(), GLFW_TRUE);
     time.Update();
 
     frameCount++;
     fpsTimer += time.DeltaTime();
 
-    // Imprimir FPS cada segundo
+    // Count event-loop iterations, not rendered frames.
     if (fpsTimer >= 1.0f) {
-      std::cout << "\r  FPS: " << frameCount << "  |  DeltaTime: " << std::fixed
+      std::cout << "\r  Iteraciones/s: " << frameCount << "  |  DeltaTime: " << std::fixed
                 << std::setprecision(4) << time.DeltaTime() << "s"
                 << std::flush;
       frameCount = 0;

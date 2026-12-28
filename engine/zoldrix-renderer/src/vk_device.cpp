@@ -40,8 +40,9 @@ bool VulkanDevice::Init(VkInstance instance, VkSurfaceKHR surface) {
 
   // ── Features ──
   VkPhysicalDeviceFeatures deviceFeatures{};
-  deviceFeatures.samplerAnisotropy = VK_TRUE;
-  deviceFeatures.fillModeNonSolid = VK_TRUE; // Para wireframe (debug renderer)
+  VkPhysicalDeviceFeatures supportedFeatures{};
+  vkGetPhysicalDeviceFeatures(m_PhysicalDevice, &supportedFeatures);
+  deviceFeatures.samplerAnisotropy = supportedFeatures.samplerAnisotropy;
 
   // ── Crear Device ──
   VkDeviceCreateInfo createInfo{};
@@ -152,11 +153,7 @@ bool VulkanDevice::IsDeviceSuitable(VkPhysicalDevice device) {
         !details.formats.empty() && !details.presentModes.empty();
   }
 
-  VkPhysicalDeviceFeatures supportedFeatures;
-  vkGetPhysicalDeviceFeatures(device, &supportedFeatures);
-
-  return indices.IsComplete() && extensionsSupported && swapchainAdequate &&
-         supportedFeatures.samplerAnisotropy;
+  return indices.IsComplete() && extensionsSupported && swapchainAdequate;
 }
 
 QueueFamilyIndices VulkanDevice::FindQueueFamilies(VkPhysicalDevice device) {

@@ -33,7 +33,7 @@ public:
   // Estado
   uint32_t GetCurrentFrame() const { return m_CurrentFrame; }
   bool NeedsResize() const { return m_NeedsResize; }
-  void ResetResize() { m_NeedsResize = false; }
+  void ResetResize() { m_NeedsResize = false; m_Swapchain = VK_NULL_HANDLE; }
 
 private:
   VkCommandPool m_CommandPool = VK_NULL_HANDLE;
@@ -43,6 +43,8 @@ private:
   std::vector<VkFence> m_InFlightFences;
   uint32_t m_CurrentFrame = 0;
   bool m_NeedsResize = false;
+  VkSwapchainKHR m_Swapchain = VK_NULL_HANDLE;
+  void PreparePresentSemaphores(VkDevice device, VkSwapchainKHR swapchain);
 };
 
 } // namespace Zoldrix::Renderer

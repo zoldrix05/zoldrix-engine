@@ -30,7 +30,14 @@ add_subdirectory(engine/zoldrix-assets)
 add_subdirectory(examples)
 
 # ══════════════════════════════════════════
-#  Proyectos (descomentar cuando estén listos)
+#  Proyectos
 # ══════════════════════════════════════════
+add_subdirectory(projects/robot-game)
 # add_subdirectory(projects/parry-system)
 # add_subdirectory(projects/ragdoll-combat)
+
+# Regression tests for simulation, model transforms and Vulkan resource loading.
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

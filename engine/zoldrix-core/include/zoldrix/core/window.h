@@ -30,6 +30,8 @@ public:
 
   bool ShouldClose() const;
   void PollEvents();
+  void WaitEvents();
+  void WaitEventsTimeout(double timeout);
 
   // ── Getters ──
   GLFWwindow *GetHandle() const { return m_Window; }

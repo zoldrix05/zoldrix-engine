@@ -14,4 +14,5 @@ else()
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     )
     target_compile_features(zoldrix-input PUBLIC cxx_std_17)
+    target_link_libraries(zoldrix-input PUBLIC glfw)
 endif()

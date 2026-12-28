@@ -1,5 +1,7 @@
 # Arquitectura — Zoldrix Physics
 
+> **Alcance:** propuesta de arquitectura de combate del plan inicial. Los módulos de combate, hitboxes y respuesta descritos aquí no están implementados. La API actual es `PhysicsWorld`; consulta el [estado de la integración](../README.md).
+
 ## Filosofía
 
 Zoldrix Physics no reemplaza Jolt, lo **extiende**. Jolt maneja la simulación de bajo nivel (rigid bodies, colisiones, constraints). Zoldrix añade una capa de alto nivel enfocada en mecánicas de combate.

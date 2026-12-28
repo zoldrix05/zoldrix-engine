@@ -13,12 +13,12 @@ namespace Zoldrix::Renderer {
 
 bool DebugRenderer::Init(VkDevice device, VkPhysicalDevice physicalDevice,
                          VkRenderPass renderPass, uint32_t maxVertices) {
-  if (!CreateDescriptors(device, physicalDevice))
+  if (maxVertices == 0 || !CreateDescriptors(device, physicalDevice) ||
+      !CreateBuffers(device, physicalDevice, maxVertices) ||
+      !CreatePipeline(device, renderPass)) {
+    Shutdown(device);
     return false;
-  if (!CreateBuffers(device, physicalDevice, maxVertices))
-    return false;
-  if (!CreatePipeline(device, renderPass))
-    return false;
+  }
   return true;
 }
 
@@ -27,18 +27,20 @@ void DebugRenderer::Shutdown(VkDevice device) {
     vkDestroyPipeline(device, m_Pipeline, nullptr);
   if (m_Layout != VK_NULL_HANDLE)
     vkDestroyPipelineLayout(device, m_Layout, nullptr);
-  if (m_VertexBuffer != VK_NULL_HANDLE)
-    vkDestroyBuffer(device, m_VertexBuffer, nullptr);
-  if (m_VertexBufferMemory != VK_NULL_HANDLE)
-    vkFreeMemory(device, m_VertexBufferMemory, nullptr);
-  if (m_UBOBuffer != VK_NULL_HANDLE)
-    vkDestroyBuffer(device, m_UBOBuffer, nullptr);
-  if (m_UBOBufferMemory != VK_NULL_HANDLE)
-    vkFreeMemory(device, m_UBOBufferMemory, nullptr);
+  for (auto &frame : m_Frames) {
+    frame.vertices.Shutdown(device);
+    frame.uniform.Shutdown(device);
+    frame.descriptor = VK_NULL_HANDLE;
+  }
   if (m_DescriptorPool != VK_NULL_HANDLE)
     vkDestroyDescriptorPool(device, m_DescriptorPool, nullptr);
   if (m_DescriptorLayout != VK_NULL_HANDLE)
     vkDestroyDescriptorSetLayout(device, m_DescriptorLayout, nullptr);
+  m_Pipeline = VK_NULL_HANDLE;
+  m_Layout = VK_NULL_HANDLE;
+  m_DescriptorPool = VK_NULL_HANDLE;
+  m_DescriptorLayout = VK_NULL_HANDLE;
+  m_Vertices.clear();
 }
 
 // ══════════════════════════════════════
@@ -126,7 +128,12 @@ void DebugRenderer::AddAxis(const Math::Vec3 &origin, float scale) {
 // ══════════════════════════════════════
 
 void DebugRenderer::Flush(VkCommandBuffer cmd, VkDevice device,
-                          const Math::Mat4 &viewProjection) {
+                          const Math::Mat4 &viewProjection, uint32_t frameIndex) {
+  if (frameIndex >= m_Frames.size()) {
+    m_Vertices.clear();
+    return;
+  }
+  auto &frame = m_Frames[frameIndex];
   if (m_Vertices.empty())
     return;
 
@@ -140,25 +147,21 @@ void DebugRenderer::Flush(VkCommandBuffer cmd, VkDevice device,
     dataSize = m_VertexBufferSize;
   }
 
-  // Subir vértices
-  void *mapped;
-  vkMapMemory(device, m_VertexBufferMemory, 0, dataSize, 0, &mapped);
-  std::memcpy(mapped, m_Vertices.data(), static_cast<size_t>(dataSize));
-  vkUnmapMemory(device, m_VertexBufferMemory);
-
-  // Subir UBO
+  // BeginFrame must have completed this slot's fence before either upload.
   DebugUBO ubo;
   ubo.viewProjection = viewProjection;
-  vkMapMemory(device, m_UBOBufferMemory, 0, sizeof(DebugUBO), 0, &mapped);
-  std::memcpy(mapped, &ubo, sizeof(DebugUBO));
-  vkUnmapMemory(device, m_UBOBufferMemory);
+  if (!frame.vertices.Upload(device, m_Vertices.data(), dataSize) ||
+      !frame.uniform.Upload(device, &ubo, sizeof(ubo))) {
+    m_Vertices.clear();
+    return;
+  }
 
   // Bind y dibujar
   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Pipeline);
   vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_Layout, 0, 1,
-                          &m_DescriptorSet, 0, nullptr);
+                          &frame.descriptor, 0, nullptr);
 
-  VkBuffer buffers[] = {m_VertexBuffer};
+  VkBuffer buffers[] = {frame.vertices.GetHandle()};
   VkDeviceSize offsets[] = {0};
   vkCmdBindVertexBuffers(cmd, 0, 1, buffers, offsets);
 
@@ -255,7 +258,16 @@ bool DebugRenderer::CreatePipeline(VkDevice device, VkRenderPass renderPass) {
   layoutInfo.setLayoutCount = 1;
   layoutInfo.pSetLayouts = &m_DescriptorLayout;
 
-  vkCreatePipelineLayout(device, &layoutInfo, nullptr, &m_Layout);
+  if (vkCreatePipelineLayout(device, &layoutInfo, nullptr, &m_Layout) != VK_SUCCESS) {
+    vertShader.Shutdown(device);
+    fragShader.Shutdown(device);
+    return false;
+  }
+
+  VkPipelineDepthStencilStateCreateInfo depth{};
+  depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+  depth.depthTestEnable = VK_FALSE;
+  depth.depthWriteEnable = VK_FALSE;
 
   VkGraphicsPipelineCreateInfo pipeInfo{};
   pipeInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
@@ -266,6 +278,7 @@ bool DebugRenderer::CreatePipeline(VkDevice device, VkRenderPass renderPass) {
   pipeInfo.pViewportState = &viewportState;
   pipeInfo.pRasterizationState = &rasterizer;
   pipeInfo.pMultisampleState = &multisampling;
+  pipeInfo.pDepthStencilState = &depth;
   pipeInfo.pColorBlendState = &blending;
   pipeInfo.pDynamicState = &dynState;
   pipeInfo.layout = m_Layout;
@@ -293,120 +306,63 @@ bool DebugRenderer::CreatePipeline(VkDevice device, VkRenderPass renderPass) {
 bool DebugRenderer::CreateBuffers(VkDevice device,
                                   VkPhysicalDevice physicalDevice,
                                   uint32_t maxVertices) {
-  m_VertexBufferSize = sizeof(DebugVertex) * maxVertices;
-
-  // Vertex buffer (host visible — actualizado cada frame)
-  VkBufferCreateInfo bufInfo{};
-  bufInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-  bufInfo.size = m_VertexBufferSize;
-  bufInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
-
-  vkCreateBuffer(device, &bufInfo, nullptr, &m_VertexBuffer);
-
-  VkMemoryRequirements memReqs;
-  vkGetBufferMemoryRequirements(device, m_VertexBuffer, &memReqs);
-
-  VkMemoryAllocateInfo allocInfo{};
-  allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-  allocInfo.allocationSize = memReqs.size;
-  allocInfo.memoryTypeIndex =
-      FindMemoryType(physicalDevice, memReqs.memoryTypeBits,
-                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-
-  vkAllocateMemory(device, &allocInfo, nullptr, &m_VertexBufferMemory);
-  vkBindBufferMemory(device, m_VertexBuffer, m_VertexBufferMemory, 0);
-
+  m_VertexBufferSize = sizeof(DebugVertex) * static_cast<VkDeviceSize>(maxVertices);
+  for (auto &frame : m_Frames)
+    if (!frame.vertices.Init(device, physicalDevice, m_VertexBufferSize,
+                            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT))
+      return false;
   return true;
 }
 
 bool DebugRenderer::CreateDescriptors(VkDevice device,
                                       VkPhysicalDevice physicalDevice) {
-  // UBO buffer
-  VkBufferCreateInfo bufInfo{};
-  bufInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-  bufInfo.size = sizeof(DebugUBO);
-  bufInfo.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
+  VkDescriptorSetLayoutBinding binding{};
+  binding.binding = 0;
+  binding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+  binding.descriptorCount = 1;
+  binding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+  VkDescriptorSetLayoutCreateInfo layout{};
+  layout.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+  layout.bindingCount = 1;
+  layout.pBindings = &binding;
+  if (vkCreateDescriptorSetLayout(device, &layout, nullptr, &m_DescriptorLayout) != VK_SUCCESS)
+    return false;
 
-  vkCreateBuffer(device, &bufInfo, nullptr, &m_UBOBuffer);
+  VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, MAX_FRAMES_IN_FLIGHT};
+  VkDescriptorPoolCreateInfo pool{};
+  pool.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+  pool.poolSizeCount = 1;
+  pool.pPoolSizes = &size;
+  pool.maxSets = MAX_FRAMES_IN_FLIGHT;
+  if (vkCreateDescriptorPool(device, &pool, nullptr, &m_DescriptorPool) != VK_SUCCESS)
+    return false;
 
-  VkMemoryRequirements memReqs;
-  vkGetBufferMemoryRequirements(device, m_UBOBuffer, &memReqs);
-
-  VkMemoryAllocateInfo allocInfo{};
-  allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-  allocInfo.allocationSize = memReqs.size;
-  allocInfo.memoryTypeIndex =
-      FindMemoryType(physicalDevice, memReqs.memoryTypeBits,
-                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-
-  vkAllocateMemory(device, &allocInfo, nullptr, &m_UBOBufferMemory);
-  vkBindBufferMemory(device, m_UBOBuffer, m_UBOBufferMemory, 0);
-
-  // Layout
-  VkDescriptorSetLayoutBinding uboBinding{};
-  uboBinding.binding = 0;
-  uboBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-  uboBinding.descriptorCount = 1;
-  uboBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
-
-  VkDescriptorSetLayoutCreateInfo layoutInfo{};
-  layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-  layoutInfo.bindingCount = 1;
-  layoutInfo.pBindings = &uboBinding;
-  vkCreateDescriptorSetLayout(device, &layoutInfo, nullptr,
-                              &m_DescriptorLayout);
-
-  // Pool
-  VkDescriptorPoolSize poolSize{};
-  poolSize.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-  poolSize.descriptorCount = 1;
-
-  VkDescriptorPoolCreateInfo poolInfo{};
-  poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-  poolInfo.poolSizeCount = 1;
-  poolInfo.pPoolSizes = &poolSize;
-  poolInfo.maxSets = 1;
-  vkCreateDescriptorPool(device, &poolInfo, nullptr, &m_DescriptorPool);
-
-  // Set
-  VkDescriptorSetAllocateInfo dsAllocInfo{};
-  dsAllocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-  dsAllocInfo.descriptorPool = m_DescriptorPool;
-  dsAllocInfo.descriptorSetCount = 1;
-  dsAllocInfo.pSetLayouts = &m_DescriptorLayout;
-  vkAllocateDescriptorSets(device, &dsAllocInfo, &m_DescriptorSet);
-
-  // Update
-  VkDescriptorBufferInfo bufferInfo{};
-  bufferInfo.buffer = m_UBOBuffer;
-  bufferInfo.offset = 0;
-  bufferInfo.range = sizeof(DebugUBO);
-
-  VkWriteDescriptorSet write{};
-  write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-  write.dstSet = m_DescriptorSet;
-  write.dstBinding = 0;
-  write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-  write.descriptorCount = 1;
-  write.pBufferInfo = &bufferInfo;
-  vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
-
-  return true;
-}
-
-uint32_t DebugRenderer::FindMemoryType(VkPhysicalDevice physicalDevice,
-                                       uint32_t typeFilter,
-                                       VkMemoryPropertyFlags properties) {
-  VkPhysicalDeviceMemoryProperties memProps;
-  vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProps);
-  for (uint32_t i = 0; i < memProps.memoryTypeCount; i++) {
-    if ((typeFilter & (1 << i)) &&
-        (memProps.memoryTypes[i].propertyFlags & properties) == properties)
-      return i;
+  for (auto &frame : m_Frames) {
+    if (!frame.uniform.Init(device, physicalDevice, sizeof(DebugUBO),
+                            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT))
+      return false;
+    VkDescriptorSetAllocateInfo allocation{};
+    allocation.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    allocation.descriptorPool = m_DescriptorPool;
+    allocation.descriptorSetCount = 1;
+    allocation.pSetLayouts = &m_DescriptorLayout;
+    if (vkAllocateDescriptorSets(device, &allocation, &frame.descriptor) != VK_SUCCESS)
+      return false;
+    VkDescriptorBufferInfo buffer{frame.uniform.GetHandle(), 0, sizeof(DebugUBO)};
+    VkWriteDescriptorSet write{};
+    write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    write.dstSet = frame.descriptor;
+    write.dstBinding = 0;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    write.descriptorCount = 1;
+    write.pBufferInfo = &buffer;
+    vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
   }
-  return 0;
+  return true;
 }
 
 } // namespace Zoldrix::Renderer

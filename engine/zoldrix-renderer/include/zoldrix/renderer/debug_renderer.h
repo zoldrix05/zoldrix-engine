@@ -9,10 +9,13 @@
  * Uso:
  *   debugRenderer.AddLine(from, to, color);
  *   debugRenderer.AddBox(center, halfExtent, color);
- *   debugRenderer.Flush(cmd, viewProj);  // Al final del frame
+ *   debugRenderer.Flush(cmd, device, viewProj, frame);  // Al final del frame
  */
 
+#include <array>
 #include <vector>
+#include "vk_buffer.h"
+#include "vk_command.h"
 #include <vulkan/vulkan.h>
 #include <zoldrix/math/types.h>
 
@@ -52,7 +55,7 @@ public:
 
   // ── Flush: sube vértices y dibuja ──
   void Flush(VkCommandBuffer cmd, VkDevice device,
-             const Math::Mat4 &viewProjection);
+             const Math::Mat4 &viewProjection, uint32_t frameIndex);
 
   // ── Estado ──
   uint32_t GetVertexCount() const {
@@ -67,25 +70,19 @@ private:
   VkPipelineLayout m_Layout = VK_NULL_HANDLE;
   VkDescriptorSetLayout m_DescriptorLayout = VK_NULL_HANDLE;
   VkDescriptorPool m_DescriptorPool = VK_NULL_HANDLE;
-  VkDescriptorSet m_DescriptorSet = VK_NULL_HANDLE;
-
-  // Buffer para los vértices (host visible, actualizado cada frame)
-  VkBuffer m_VertexBuffer = VK_NULL_HANDLE;
-  VkDeviceMemory m_VertexBufferMemory = VK_NULL_HANDLE;
+  struct FrameResources {
+    VulkanBuffer vertices;
+    VulkanBuffer uniform;
+    VkDescriptorSet descriptor = VK_NULL_HANDLE;
+  };
+  std::array<FrameResources, MAX_FRAMES_IN_FLIGHT> m_Frames{};
   VkDeviceSize m_VertexBufferSize = 0;
-
-  // UBO buffer
-  VkBuffer m_UBOBuffer = VK_NULL_HANDLE;
-  VkDeviceMemory m_UBOBufferMemory = VK_NULL_HANDLE;
 
   bool CreatePipeline(VkDevice device, VkRenderPass renderPass);
   bool CreateBuffers(VkDevice device, VkPhysicalDevice physicalDevice,
                      uint32_t maxVertices);
   bool CreateDescriptors(VkDevice device, VkPhysicalDevice physicalDevice);
 
-  static uint32_t FindMemoryType(VkPhysicalDevice physicalDevice,
-                                 uint32_t typeFilter,
-                                 VkMemoryPropertyFlags properties);
 };
 
 } // namespace Zoldrix::Renderer

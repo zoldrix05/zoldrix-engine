@@ -1,5 +1,7 @@
 # Ragdoll Combat Demo
 
+> **Propuesta del plan inicial, sin implementación.** Conservada como referencia. La dirección actual del juego se describe en el [resumen del portafolio](../../docs/portfolio-overview.md).
+
 Demostración de combate con transiciones dinámicas a ragdoll, construido con **Zoldrix Physics**.
 
 ## Mecánicas

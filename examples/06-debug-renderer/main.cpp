@@ -115,6 +115,13 @@ int main() {
 
   while (!window.ShouldClose()) {
     window.PollEvents();
+    if (window.ShouldClose())
+      break;
+    if (window.GetWidth() == 0 || window.GetHeight() == 0) {
+      window.WaitEvents();
+      timeStep.Reset();
+      continue;
+    }
     timeStep.Update();
     if (window.WasResized() || command.NeedsResize()) {
       recreate();
@@ -128,6 +135,12 @@ int main() {
     Mat4 proj = glm::perspective(Radians(45.0f), aspect, 0.1f, 100.0f);
     proj[1][1] *= -1;
     Mat4 viewProj = proj * view;
+
+    uint32_t imgIdx;
+    VkCommandBuffer cmd =
+        command.BeginFrame(device, ctx.GetSwapchain().GetHandle(), imgIdx);
+    if (!cmd)
+      continue;
 
     uint32_t frame = command.GetCurrentFrame();
     ViewProjUBO vpUbo;
@@ -143,11 +156,6 @@ int main() {
     debug.AddRay(Vec3(0, 2, 0), Vec3(0, 1, 0), 2.0f, Vec3(1, 1, 1));
     debug.AddCapsule(Vec3(0, 0.5f, -2), Vec3(0, 2, -2), 0.3f, Vec3(1, 0, 1));
 
-    uint32_t imgIdx;
-    VkCommandBuffer cmd =
-        command.BeginFrame(device, ctx.GetSwapchain().GetHandle(), imgIdx);
-    if (!cmd)
-      continue;
 
     VkRenderPassBeginInfo rpB{};
     rpB.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -182,7 +190,7 @@ int main() {
     cube.Bind(cmd);
     cube.Draw(cmd);
 
-    debug.Flush(cmd, device, viewProj);
+    debug.Flush(cmd, device, viewProj, frame);
 
     vkCmdEndRenderPass(cmd);
     command.EndFrame(device, ctx.GetSwapchain().GetHandle(),

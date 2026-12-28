@@ -19,6 +19,9 @@ struct PipelineConfig {
   VkCullModeFlags cullMode = VK_CULL_MODE_BACK_BIT;
   VkFrontFace frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
   bool useVertexInput = false;
+  bool depthTest = true;
+  bool depthWrite = true;
+  VkCompareOp depthCompare = VK_COMPARE_OP_LESS;
   VkDescriptorSetLayout descriptorLayout = VK_NULL_HANDLE;
   uint32_t pushConstantSize = 0; // bytes, 0 = sin push constants
 };

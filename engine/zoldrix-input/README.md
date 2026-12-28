@@ -1,25 +1,11 @@
-# ⚡ Zoldrix Input
+# Zoldrix Input
 
-Manejo de input: teclado, mouse, y gamepad.
+Adaptador de entrada de escritorio utilizado por Robot v1.0. `DesktopInput` lee teclado y ratón mediante GLFW y produce un `FrameInput` independiente de GLFW para la lógica del juego.
 
-## Incluye
+Incluye movimiento WASD, pulsaciones únicas de salto/interacción/reinicio/pausa, tecla de correr, desplazamiento del ratón y captura o liberación del cursor. Activa movimiento de ratón sin aceleración del sistema cuando está disponible. Reinicia la referencia del ratón al recuperar foco o cambiar la captura para evitar saltos de cámara.
 
-- Abstracción sobre GLFW input
-- Mapeo de controles configurable
-- Detección de combos/secuencias (para combate)
-- Soporte para gamepad (Xbox, PlayStation)
-- Input buffering (para frames de window del parry)
-
-## Dependencias
-
-- `zoldrix-core` (obtiene eventos de GLFW)
-
-## Uso
+El soporte de controles táctiles y gamepad sigue pendiente. El módulo depende de GLFW y no depende de `zoldrix-core`.
 
 ```cpp
 #include <zoldrix/input/input.h>
 ```
-
-## Estado
-
-🔴 En desarrollo inicial

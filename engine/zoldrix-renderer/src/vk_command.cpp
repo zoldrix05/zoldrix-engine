@@ -1,4 +1,5 @@
 #include <iostream>
+#include <stdexcept>
 #include <zoldrix/renderer/vk_command.h>
 
 namespace Zoldrix::Renderer {
@@ -34,7 +35,6 @@ bool VulkanCommand::Init(VkDevice device, uint32_t graphicsQueueFamily) {
 
   // ── Sync Objects ──
   m_ImageAvailableSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
-  m_RenderFinishedSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
   m_InFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
 
   VkSemaphoreCreateInfo semaphoreInfo{};
@@ -47,8 +47,6 @@ bool VulkanCommand::Init(VkDevice device, uint32_t graphicsQueueFamily) {
   for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
     if (vkCreateSemaphore(device, &semaphoreInfo, nullptr,
                           &m_ImageAvailableSemaphores[i]) != VK_SUCCESS ||
-        vkCreateSemaphore(device, &semaphoreInfo, nullptr,
-                          &m_RenderFinishedSemaphores[i]) != VK_SUCCESS ||
         vkCreateFence(device, &fenceInfo, nullptr, &m_InFlightFences[i]) !=
             VK_SUCCESS) {
       std::cerr << "[VulkanCommand] Error al crear sync objects\n";
@@ -63,13 +61,16 @@ void VulkanCommand::Shutdown(VkDevice device) {
   for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
     if (i < static_cast<int>(m_ImageAvailableSemaphores.size()))
       vkDestroySemaphore(device, m_ImageAvailableSemaphores[i], nullptr);
-    if (i < static_cast<int>(m_RenderFinishedSemaphores.size()))
-      vkDestroySemaphore(device, m_RenderFinishedSemaphores[i], nullptr);
     if (i < static_cast<int>(m_InFlightFences.size()))
       vkDestroyFence(device, m_InFlightFences[i], nullptr);
   }
   m_ImageAvailableSemaphores.clear();
+  for (auto semaphore : m_RenderFinishedSemaphores)
+    vkDestroySemaphore(device, semaphore, nullptr);
   m_RenderFinishedSemaphores.clear();
+  m_Swapchain = VK_NULL_HANDLE;
+  m_CurrentFrame = 0;
+  m_NeedsResize = false;
   m_InFlightFences.clear();
 
   if (m_CommandPool != VK_NULL_HANDLE) {
@@ -78,12 +79,40 @@ void VulkanCommand::Shutdown(VkDevice device) {
   }
 }
 
+namespace {
+void Require(VkResult result, const char *operation) {
+  if (result != VK_SUCCESS)
+    throw std::runtime_error(std::string("[VulkanCommand] ") + operation +
+                             " failed: " + std::to_string(result));
+}
+}
+
+void VulkanCommand::PreparePresentSemaphores(VkDevice device, VkSwapchainKHR swapchain) {
+  if (m_Swapchain == swapchain)
+    return;
+  // A render fence does not prove that presentation consumed its semaphore.
+  // Reuse presentation semaphores by acquired image, not by frame slot.
+  Require(vkDeviceWaitIdle(device), "wait before replacing presentation resources");
+  for (auto semaphore : m_RenderFinishedSemaphores)
+    vkDestroySemaphore(device, semaphore, nullptr);
+  m_RenderFinishedSemaphores.clear();
+  uint32_t count = 0;
+  Require(vkGetSwapchainImagesKHR(device, swapchain, &count, nullptr), "query images");
+  m_RenderFinishedSemaphores.resize(count, VK_NULL_HANDLE);
+  VkSemaphoreCreateInfo info{};
+  info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+  for (auto &semaphore : m_RenderFinishedSemaphores)
+    Require(vkCreateSemaphore(device, &info, nullptr, &semaphore), "create present semaphore");
+  m_Swapchain = swapchain;
+}
+
 VkCommandBuffer VulkanCommand::BeginFrame(VkDevice device,
                                           VkSwapchainKHR swapchain,
                                           uint32_t &imageIndex) {
   // Esperar a que el frame anterior termine
-  vkWaitForFences(device, 1, &m_InFlightFences[m_CurrentFrame], VK_TRUE,
-                  UINT64_MAX);
+  PreparePresentSemaphores(device, swapchain);
+  Require(vkWaitForFences(device, 1, &m_InFlightFences[m_CurrentFrame], VK_TRUE,
+                          UINT64_MAX), "wait for frame");
 
   // Adquirir imagen del swapchain
   VkResult result = vkAcquireNextImageKHR(
@@ -95,16 +124,19 @@ VkCommandBuffer VulkanCommand::BeginFrame(VkDevice device,
     return VK_NULL_HANDLE;
   }
 
-  vkResetFences(device, 1, &m_InFlightFences[m_CurrentFrame]);
+  if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
+    Require(result, "acquire image");
+  if (result == VK_SUBOPTIMAL_KHR)
+    m_NeedsResize = true;
 
   // Resetear y comenzar command buffer
   VkCommandBuffer cmd = m_CommandBuffers[m_CurrentFrame];
-  vkResetCommandBuffer(cmd, 0);
+  Require(vkResetCommandBuffer(cmd, 0), "reset commands");
 
   VkCommandBufferBeginInfo beginInfo{};
   beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-  vkBeginCommandBuffer(cmd, &beginInfo);
+  Require(vkBeginCommandBuffer(cmd, &beginInfo), "begin commands");
 
   return cmd;
 }
@@ -113,13 +145,13 @@ void VulkanCommand::EndFrame(VkDevice device, VkSwapchainKHR swapchain,
                              VkQueue graphicsQueue, VkQueue presentQueue,
                              uint32_t imageIndex) {
   VkCommandBuffer cmd = m_CommandBuffers[m_CurrentFrame];
-  vkEndCommandBuffer(cmd);
+  Require(vkEndCommandBuffer(cmd), "end commands");
 
   // ── Submit ──
   VkSemaphore waitSemaphores[] = {m_ImageAvailableSemaphores[m_CurrentFrame]};
   VkPipelineStageFlags waitStages[] = {
       VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
-  VkSemaphore signalSemaphores[] = {m_RenderFinishedSemaphores[m_CurrentFrame]};
+  VkSemaphore signalSemaphores[] = {m_RenderFinishedSemaphores.at(imageIndex)};
 
   VkSubmitInfo submitInfo{};
   submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -131,8 +163,9 @@ void VulkanCommand::EndFrame(VkDevice device, VkSwapchainKHR swapchain,
   submitInfo.signalSemaphoreCount = 1;
   submitInfo.pSignalSemaphores = signalSemaphores;
 
-  vkQueueSubmit(graphicsQueue, 1, &submitInfo,
-                m_InFlightFences[m_CurrentFrame]);
+  Require(vkResetFences(device, 1, &m_InFlightFences[m_CurrentFrame]), "reset frame fence");
+  Require(vkQueueSubmit(graphicsQueue, 1, &submitInfo,
+                        m_InFlightFences[m_CurrentFrame]), "submit frame");
 
   // ── Present ──
   VkPresentInfoKHR presentInfo{};
@@ -146,6 +179,8 @@ void VulkanCommand::EndFrame(VkDevice device, VkSwapchainKHR swapchain,
   VkResult result = vkQueuePresentKHR(presentQueue, &presentInfo);
   if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
     m_NeedsResize = true;
+  } else {
+    Require(result, "present frame");
   }
 
   m_CurrentFrame = (m_CurrentFrame + 1) % MAX_FRAMES_IN_FLIGHT;

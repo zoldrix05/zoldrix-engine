@@ -6,8 +6,7 @@
 #include <zoldrix/renderer/vertex.h>
 
 namespace Zoldrix::Assets {
-static void ProcessMesh(aiMesh *mesh, const aiScene *scene,
-                        ModelData &outData) {
+static void ProcessMesh(aiMesh *mesh, ModelData &outData) {
   outData.name = mesh->mName.C_Str();
 
   // ── Vértices ──
@@ -43,15 +42,27 @@ static void ProcessMesh(aiMesh *mesh, const aiScene *scene,
   }
 }
 
+static Math::Mat4 ToMatrix(const aiMatrix4x4 &m) {
+  // Assimp indexes rows; GLM indexes columns.
+  Math::Mat4 result;
+  for (int row = 0; row < 4; ++row)
+    for (int col = 0; col < 4; ++col)
+      result[col][row] = m[row][col];
+  return result;
+}
+
 static void ProcessNode(aiNode *node, const aiScene *scene,
+                        const Math::Mat4 &parentTransform,
                         std::vector<ModelData> &meshes) {
+  const Math::Mat4 transform = parentTransform * ToMatrix(node->mTransformation);
   for (unsigned int i = 0; i < node->mNumMeshes; i++) {
     aiMesh *mesh = scene->mMeshes[node->mMeshes[i]];
     meshes.emplace_back();
-    ProcessMesh(mesh, scene, meshes.back());
+    ProcessMesh(mesh, meshes.back());
+    meshes.back().nodeTransform = transform;
   }
   for (unsigned int i = 0; i < node->mNumChildren; i++)
-    ProcessNode(node->mChildren[i], scene, meshes);
+    ProcessNode(node->mChildren[i], scene, transform, meshes);
 }
 
 std::vector<ModelData> ModelLoader::Load(const std::string &filepath) {
@@ -69,7 +80,7 @@ std::vector<ModelData> ModelLoader::Load(const std::string &filepath) {
   }
 
   std::vector<ModelData> meshes;
-  ProcessNode(scene->mRootNode, scene, meshes);
+  ProcessNode(scene->mRootNode, scene, Math::Mat4(1.0f), meshes);
 
   uint32_t totalVerts = 0, totalIdx = 0;
   for (auto &m : meshes) {
@@ -98,6 +109,7 @@ ModelLoader::LoadToGPU(const std::string &filepath, VkDevice device,
     Renderer::Mesh mesh;
     mesh.Init(device, physicalDevice, commandPool, graphicsQueue, data.vertices,
               data.indices);
+    mesh.SetNodeTransform(data.nodeTransform);
     meshes.push_back(std::move(mesh));
   }
 
